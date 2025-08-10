@@ -1,47 +1,24 @@
-import subprocess
-import sys
-import time
+import os
+import uvicorn
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.main import app as main_app
+from app.proxy import proxy_app
 
 def run_servers():
-    try:
-        # Start the main API
-        main_api = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True
-        )
-        print("Started main API on port 8000")
-        
-        # Wait a bit for the main API to start
-        time.sleep(2)
-        
-        # Start the proxy
-        proxy = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "app.proxy:proxy_app", "--host", "127.0.0.1", "--port", "8001"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True
-        )
-        print("Started proxy on port 8001")
-        
-        # Print any output from the servers
-        while True:
-            main_out = main_api.stdout.readline()
-            if main_out:
-                print("Main API:", main_out.strip())
-            proxy_out = proxy.stdout.readline()
-            if proxy_out:
-                print("Proxy:", proxy_out.strip())
-        
-        # Wait for keyboard interrupt
-        main_api.wait()
-        proxy.wait()
-        
-    except KeyboardInterrupt:
-        print("\nShutting down servers...")
-        main_api.terminate()
-        proxy.terminate()
-        main_api.wait()
-        proxy.wait()
-        print("Servers stopped")
+    # Create a new FastAPI app that will host both servers
+    app = FastAPI()
+    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+
+    # Mount both apps under different paths
+    app.mount("/api", main_app)
+    app.mount("/proxy", proxy_app)
+
+    # Get port from environment variable for Render
+    port = int(os.environ.get("PORT", 8000))
+    
+    # Run the combined server
+    uvicorn.run(app, host="0.0.0.0", port=port)
+
+if __name__ == "__main__":
+    run_servers()
