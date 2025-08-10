@@ -1,0 +1,12 @@
+sources:
+  - id: indian_high_court
+    match:
+      any: ["indian high court", "ecourts", "judgment", "judgement", "decision_date", "court_code"]
+      all: []
+    connector: duckdb
+    sql_hint: >
+      read_parquet('s3://indian-high-court-judgments/metadata/parquet/year=*/court=*/bench=*/metadata.parquet?s3_region=ap-south-1')
+    date_columns:
+      registration: date_of_registration
+      decision: decision_date
+      registration_format: "%d-%m-%Y"
