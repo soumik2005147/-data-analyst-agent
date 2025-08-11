@@ -1,13 +1,21 @@
 # app/scrape/main_scraper.py
-import os, io, re, json
+import os, io, re, json, tempfile
 from typing import List, Dict
 import requests
 import pandas as pd
 from bs4 import BeautifulSoup
 import chardet
 
+# Use temp directory to avoid triggering uvicorn reload
+TEMP_DIR = os.path.join(tempfile.gettempdir(), "data_analyst_cache")
 DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "data"))
+
+# Create both directories
 os.makedirs(DATA_DIR, exist_ok=True)
+os.makedirs(TEMP_DIR, exist_ok=True)
+
+# Use TEMP_DIR for dynamic files, DATA_DIR for permanent files
+CACHE_DIR = TEMP_DIR
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (DataAnalystAgent)"}
 
@@ -84,7 +92,7 @@ def _chunk(text: str, max_chars: int = 3500, overlap: int = 150) -> List[str]:
 def scrape_url_to_files(url: str) -> List[str]:
     """
     Single-page, tables-first scraper.
-    Writes under /data:
+    Writes under /temp cache:
       - best_table.csv (if any)
       - best_table.manifest.json
       - page_text.txt (small cleaned text)
@@ -97,7 +105,7 @@ def scrape_url_to_files(url: str) -> List[str]:
     # small context text (not used for math)
     text = _clean_page_text(html)
     if text:
-        p = os.path.join(DATA_DIR, "page_text.txt")
+        p = os.path.join(CACHE_DIR, "page_text.txt")
         with open(p, "w", encoding="utf-8") as f: f.write(text)
         out.append(p)
 
@@ -110,11 +118,11 @@ def scrape_url_to_files(url: str) -> List[str]:
 
     if dfs:
         best = _standardize(_best_table(dfs))
-        best_csv = os.path.join(DATA_DIR, "best_table.csv")
+        best_csv = os.path.join(CACHE_DIR, "best_table.csv")
         best.to_csv(best_csv, index=False)
         out.append(best_csv)
         manifest = {"url": url, "columns": list(best.columns), "n_rows": int(best.shape[0]), "n_cols": int(best.shape[1])}
-        mpath = os.path.join(DATA_DIR, "best_table.manifest.json")
+        mpath = os.path.join(CACHE_DIR, "best_table.manifest.json")
         with open(mpath, "w", encoding="utf-8") as f: json.dump(manifest, f, ensure_ascii=False, indent=2)
         out.append(mpath)
 
@@ -123,7 +131,7 @@ def scrape_url_to_files(url: str) -> List[str]:
 
 def scrape_to_chunks(
     url: str,
-    out_dir: str = DATA_DIR,
+    out_dir: str = CACHE_DIR,
     max_chars: int = 3500,
     overlap: int = 150,
 ) -> List[Dict]:
