@@ -1,0 +1,27 @@
+# Production requirements for Data Analyst Agent
+# Core web framework
+fastapi>=0.100.0
+uvicorn[standard]>=0.20.0
+python-multipart
+
+# OpenAI integration
+openai>=1.0.0
+
+# Environment and configuration
+python-dotenv
+PyYAML
+
+# Data processing
+pandas>=2.0.0
+duckdb
+
+# Web scraping and HTTP
+requests
+beautifulsoup4
+chardet
+
+# File handling for uploads
+aiofiles
+
+# CORS middleware (included with FastAPI but explicit)
+# Note: fastapi already includes starlette which provides CORS
