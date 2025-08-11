@@ -1,77 +1,48 @@
-description: "TDS Data Analyst Agent – generic eval (20-point rubric)"
+providers:
+  - id: rest-api
+    config:
+      url: https://project1-virtual-ta.onrender.com
+      method: POST
+      formData:
+        questions:
+          contentType: text/plain
+          filename: questions.txt
+          content: ${prompt}
+        files:
+          - contentType: text/csv
+            filename: sample-sales.csv
+            filePath: data/sample-sales.csv
 
 prompts:
   - |
-    Analyze the dataset and provide the following:
-    1. The count of records where temperature is above average
-    2. The name of the dataset being analyzed
-    3. The correlation coefficient between temperature and date
-    4. A scatterplot of temperature over time with a regression line
-
-providers:
-  - id: http
-    config:
-      url: "http://127.0.0.1:8001/proxy"
-      method: POST
-      body:
-        question: "{{prompt}}"
-        files: ["data/sample-weather.csv"]
-      headers:
-        Content-Type: application/json
-      transformResponse: json
+    Analyze `sample-sales.csv` and provide:
+    1. Total sales amount
+    2. Top performing region
+    3. Daily sales correlation
+    4. A bar chart showing sales by region
+    5. Median sales value
 
 tests:
-  - description: "Data analysis test"
-    vars:
-      prompt: "{{prompts.[0]}}"
-    assert:
-      # Structural gate – no score, hard-fail if not a 4-element array
-      - type: python
-        weight: 0
-        value: |
-          if not isinstance(output, list) or len(output) != 4:
-            print(False)
-            exit(1)
-          print(True)
-
-      # 1️⃣ first element should be a number > 0
-      - type: python
-        weight: 4
-        value: |
-          try:
-            count = int(output[0])
-            print(count > 0)
-          except:
-            print(False)
-
-      # 2️⃣ second element should contain dataset name
-      - type: python
-        weight: 4
-        value: |
-          name = str(output[1]).lower()
-          print("weather" in name or "sample" in name)
-
-      # 3️⃣ third element should be correlation coefficient (-1 to 1)
-      - type: python
-        weight: 4
-        value: |
-          try:
-            corr = float(output[2])
-            print(-1 <= corr <= 1)
-          except:
-            print(False)
-
-      # 4️⃣ fourth element should be a base64 PNG
-      - type: python
-        weight: 8
-        value: |
-          import base64
-          try:
-            img = str(output[3])
-            if not img.startswith("data:image/png;base64,"):
-              print(False)
-              exit(0)
-            base64.b64decode(img.split(",")[1])
-            print(True)
-          except:
-            print(False)
+  - type: python
+    code: |
+      def assert_response(response):
+        try:
+          result = response.json()
+          # Check if response is a valid JSON
+          assert isinstance(result, dict), "Response is not a valid JSON object"
+          
+          # Check required fields
+          assert isinstance(result.get('total_sales'), (int, float)), "total_sales must be a number"
+          assert isinstance(result.get('top_region'), str), "top_region must be a string"
+          assert isinstance(result.get('day_sales_correlation'), (int, float)), "day_sales_correlation must be a number"
+          assert isinstance(result.get('bar_chart'), str), "bar_chart must be a base64 string"
+          assert isinstance(result.get('median_sales'), (int, float)), "median_sales must be a number"
+          
+          # Validate value ranges
+          assert result['total_sales'] > 0, "total_sales must be positive"
+          assert -1 <= result['day_sales_correlation'] <= 1, "day_sales_correlation must be between -1 and 1"
+          assert result['median_sales'] > 0, "median_sales must be positive"
+          
+          return {'pass': True}
+        except Exception as e:
+          return {'pass': False, 'reason': str(e)}

@@ -1,0 +1,122 @@
+description: "Sales Data Analysis Evaluation (20-point rubric)"
+
+prompts:
+  - |
+    Analyze `sample-sales.csv`.
+
+    Return a JSON object with keys:
+    - `total_sales`: number
+    - `top_region`: string
+    - `day_sales_correlation`: number
+    - `bar_chart`: base64 PNG string under 100kB
+    - `median_sales`: number
+    - `total_sales_tax`: number
+    - `cumulative_sales_chart`: base64 PNG string under 100kB
+
+providers:
+  - id: http
+    config:
+      url: "https://project1-virtual-ta.onrender.com"
+      method: POST
+      body:
+        question: "{{prompt}}"
+        files: ["data/sample-sales.csv"]
+
+tests:
+  - description: "Sales Data Analysis Test"
+    assert:
+      # Structure validation (no score, fail if incorrect)
+      - type: is-json
+        value: 
+          type: object
+          required: ["total_sales", "top_region", "day_sales_correlation", "bar_chart", 
+                    "median_sales", "total_sales_tax", "cumulative_sales_chart"]
+        weight: 0
+
+      # Total sales calculation (should be sum of all sales)
+      - type: python
+        weight: 3
+        value: |
+          try:
+            total = float(response['total_sales'])
+            # Sample data sum = 500 (100 + 200 + 150 + 50)
+            print(total > 0 and total == 500)
+          except:
+            print(False)
+
+      # Top region validation
+      - type: python
+        weight: 3
+        value: |
+          try:
+            region = str(response['top_region']).lower()
+            # East has highest total (250), followed by West (200), North (50)
+            print(region == 'east')
+          except:
+            print(False)
+
+      # Correlation coefficient check
+      - type: python
+        weight: 3
+        value: |
+          try:
+            corr = float(response['day_sales_correlation'])
+            # Correlation between date and sales should be within reasonable range
+            print(-1 <= corr <= 1)
+          except:
+            print(False)
+
+      # Bar chart validation
+      - type: python
+        weight: 3
+        value: |
+          import base64
+          try:
+            img = str(response['bar_chart'])
+            if not img.startswith("data:image/png;base64,"):
+              print(False)
+              exit(0)
+            data = base64.b64decode(img.split(",")[1])
+            # Check size < 100kB and valid PNG header
+            print(len(data) < 102400 and data.startswith(b'\x89PNG\r\n\x1a\n'))
+          except:
+            print(False)
+
+      # Median sales validation
+      - type: python
+        weight: 3
+        value: |
+          try:
+            median = float(response['median_sales'])
+            # Median of [100, 200, 150, 50] = 125
+            print(abs(median - 125) < 0.01)
+          except:
+            print(False)
+
+      # Sales tax calculation validation
+      - type: python
+        weight: 2
+        value: |
+          try:
+            tax = float(response['total_sales_tax'])
+            total = float(response['total_sales'])
+            # Tax should be non-negative and less than total sales
+            print(tax >= 0 and tax <= total)
+          except:
+            print(False)
+
+      # Cumulative chart validation
+      - type: python
+        weight: 3
+        value: |
+          import base64
+          try:
+            img = str(response['cumulative_sales_chart'])
+            if not img.startswith("data:image/png;base64,"):
+              print(False)
+              exit(0)
+            data = base64.b64decode(img.split(",")[1])
+            # Check size < 100kB and valid PNG header
+            print(len(data) < 102400 and data.startswith(b'\x89PNG\r\n\x1a\n'))
+          except:
+            print(False)

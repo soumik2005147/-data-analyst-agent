@@ -10,10 +10,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from openai import OpenAI
 
-from assistants import ensure_assistant
-from tools import tool_fetch_url, tool_duckdb_sql
-from scrape.main_scraper import scrape_url_to_files
-from datarouter import route_dataset
+from .assistants import ensure_assistant
+from .tools import tool_fetch_url, tool_duckdb_sql
+from .scrape.main_scraper import scrape_url_to_files
+from .datarouter import route_dataset
 
 load_dotenv()
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
